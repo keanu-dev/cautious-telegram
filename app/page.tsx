@@ -21,6 +21,7 @@ export default function DateWizard() {
   const [showNoDialog, setShowNoDialog] = useState(false)
   const [showFinalNoDialog, setShowFinalNoDialog] = useState(false)
   const [showSuccessModal, setShowSuccessModal] = useState(false)
+  const [isSubmitting, setIsSubmitting] = useState(false)
   const [answers, setAnswers] = useState({
     willDate: "",
     dateType: "",
@@ -61,6 +62,7 @@ export default function DateWizard() {
   }
 
   const handleSubmit = async () => {
+    setIsSubmitting(true)
     try {
       const formData = {
         timestamp: new Date().toISOString(),
@@ -71,7 +73,8 @@ export default function DateWizard() {
         selectedDate: answers.selectedDate?.toISOString(),
       }
 
-      const response = await fetch("/api/save-data", {
+      // Save data to file
+      const saveResponse = await fetch("/api/save-data", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -79,15 +82,29 @@ export default function DateWizard() {
         body: JSON.stringify(formData),
       })
 
-      if (response.ok) {
-        setShowSuccessModal(true)
-      } else {
+      if (!saveResponse.ok) {
         console.error("Failed to save data")
-        setShowSuccessModal(true) // Show modal anyway for user experience
       }
+
+      // Send email notification
+      const emailResponse = await fetch("/api/send-email", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(formData),
+      })
+
+      if (!emailResponse.ok) {
+        console.error("Failed to send email")
+      }
+
+      setShowSuccessModal(true)
     } catch (error) {
-      console.error("Error saving data:", error)
+      console.error("Error during submission:", error)
       setShowSuccessModal(true) // Show modal anyway for user experience
+    } finally {
+      setIsSubmitting(false)
     }
   }
 
@@ -272,9 +289,9 @@ export default function DateWizard() {
                 <Button
                   onClick={handleSubmit}
                   className="bg-accent hover:bg-accent/90 text-accent-foreground"
-                  disabled={!answers.selectedDate}
+                  disabled={!answers.selectedDate || isSubmitting}
                 >
-                  Send My Answer 💕
+                  {isSubmitting ? "Sending..." : "Send My Answer 💕"}
                 </Button>
               </div>
             </CardContent>
